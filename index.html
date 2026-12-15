@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1511" />
+    <title>Kipas eFootball</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div class="brand">
+          <img src="./logo.svg" alt="UF27 crest" />
+          <div>
+            <strong>KIPAS</strong>
+            <span>eFootball</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="soundButton" class="icon-button" type="button" aria-label="Turn sounds off" aria-pressed="true">♫</button>
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause game">II</button>
+        </div>
+      </header>
+
+      <section class="scoreboard" aria-live="polite">
+        <div class="team team-home">
+          <span class="team-name">LIME FC</span>
+          <strong id="homeScore">0</strong>
+        </div>
+        <div class="match-time">
+          <span id="period">1ST HALF</span>
+          <strong id="matchTime">90:00</strong>
+        </div>
+        <div class="team team-away">
+          <strong id="awayScore">0</strong>
+          <span class="team-name">NIGHT FC</span>
+        </div>
+      </section>
+
+      <div class="pitch-wrap">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Kipas eFootball pitch"></canvas>
+        <div id="goalBanner" class="goal-banner" aria-live="polite"></div>
+        <div id="startScreen" class="overlay">
+          <img src="./logo.svg" alt="" />
+          <p class="eyebrow">KICK OFF</p>
+          <h1>KIPAS<br />eFOOTBALL</h1>
+          <div class="match-settings">
+            <label for="modeSelect">MODE
+              <select id="modeSelect">
+                <option value="classic">Classic</option>
+                <option value="golden-goal">Golden Goal</option>
+              </select>
+            </label>
+            <label for="difficultySelect">DIFFICULTY
+              <select id="difficultySelect">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+          </div>
+          <button id="startButton" type="button">PLAY MATCH</button>
+          <small>Move: WASD / Arrows · Pass: X · Shoot: C · Tackle: Z · Pause: P</small>
+        </div>
+        <div id="pauseScreen" class="overlay hidden">
+          <p class="eyebrow">MATCH</p>
+          <h2>PAUSED</h2>
+          <button id="resumeButton" type="button">RESUME</button>
+        </div>
+        <div id="endScreen" class="overlay hidden">
+          <p class="eyebrow">FULL TIME</p>
+          <h2 id="resultText">DRAW</h2>
+          <button id="restartButton" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div id="joystick" class="joystick" aria-label="Touch movement control">
+          <div id="joystickKnob" class="joystick-knob"></div>
+        </div>
+        <div class="action-buttons">
+          <button id="passButton" type="button"><span>X</span>PASS</button>
+          <button id="tackleButton" type="button"><span>Z</span>TACKLE</button>
+          <button id="shootButton" type="button" class="shoot"><span>C</span>SHOOT</button>
+        </div>
+      </div>
+    </main>
+    <script src="./game.js"></script>
+  </body>
+</html>
