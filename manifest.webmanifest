@@ -1,0 +1,17 @@
+{
+  "name": "Kipas eFootball",
+  "short_name": "Kipas",
+  "description": "A fast top-down browser football game.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080d0b",
+  "theme_color": "#0b1511",
+  "icons": [
+    {
+      "src": "./logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

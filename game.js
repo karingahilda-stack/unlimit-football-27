@@ -599,6 +599,9 @@
   document.getElementById("shootButton").addEventListener("pointerdown", shootBall);
 
   window.addEventListener("keydown", (event) => {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+    }
     keys.add(event.key);
     if (event.key.toLowerCase() === "p") togglePause();
     if (event.key.toLowerCase() === "x") passBall();
@@ -606,6 +609,13 @@
     if (event.key.toLowerCase() === "z" && !event.repeat) tackle();
   });
   window.addEventListener("keyup", (event) => keys.delete(event.key));
+  window.addEventListener("blur", () => {
+    keys.clear();
+    touchMove = { x: 0, y: 0 };
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && running && !paused && !ended) togglePause();
+  });
 
   const joystick = document.getElementById("joystick");
   const knob = document.getElementById("joystickKnob");
