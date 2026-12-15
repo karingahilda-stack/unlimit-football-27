@@ -1,5 +1,8 @@
-## Sample Pull Request Template Description
+## Summary
 
-This is a sample pull request template. You can customize it to fit your project's needs.
+Briefly describe what this pull request changes and why.
 
-Don't forget to commit your template file to the repository so that it can be used for future pull requests!
+## Testing
+
+- [ ] Tested locally
+- [ ] Checked for errors
