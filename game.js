@@ -34,6 +34,7 @@
   const goalTop = H * 0.34;
   const goalBottom = H * 0.66;
   const keys = new Set();
+  const formationSelect = document.getElementById("formationSelect");
   let touchMove = { x: 0, y: 0 };
   let touchSprint = false;
   let running = false;
@@ -42,6 +43,7 @@
   let matchEnding = false;
   let gameMode = "classic";
   let difficulty = "normal";
+  let formation = "4-3-1-2";
   let homeScore = 0;
   let awayScore = 0;
   let elapsed = 0;
@@ -49,6 +51,7 @@
   let goalCooldown = 0;
   let tackleCooldown = 0;
   let aiShotCooldown = 0;
+  let aiPassCooldown = 0;
   let animationTime = 0;
   let audioContext = null;
   let soundEnabled = true;
@@ -62,21 +65,67 @@
   let ballPossessor = null;
 
   const home = [
-    { x: 120, y: 270, baseX: 120, baseY: 270, role: "player", number: 1, stamina: 100 },
-    { x: 260, y: 150, baseX: 260, baseY: 150, role: "left", number: 4, stamina: 100 },
-    { x: 260, y: 390, baseX: 260, baseY: 390, role: "right", number: 5, stamina: 100 },
-    { x: 390, y: 270, baseX: 390, baseY: 270, role: "attack", number: 10, stamina: 100 }
+    { x: 75, y: 270, baseX: 75, baseY: 270, role: "goalkeeper", number: 1, stamina: 100 },
+    { x: 205, y: 90, baseX: 205, baseY: 90, role: "defender", number: 2, stamina: 100 },
+    { x: 205, y: 210, baseX: 205, baseY: 210, role: "defender", number: 4, stamina: 100 },
+    { x: 205, y: 330, baseX: 205, baseY: 330, role: "defender", number: 5, stamina: 100 },
+    { x: 205, y: 450, baseX: 205, baseY: 450, role: "defender", number: 3, stamina: 100 },
+    { x: 405, y: 95, baseX: 405, baseY: 95, role: "midfielder", number: 7, stamina: 100 },
+    { x: 405, y: 270, baseX: 405, baseY: 270, role: "midfielder", number: 6, stamina: 100 },
+    { x: 405, y: 445, baseX: 405, baseY: 445, role: "midfielder", number: 8, stamina: 100 },
+    { x: 480, y: 270, baseX: 480, baseY: 270, role: "attacking-midfielder", number: 10, stamina: 100 },
+    { x: 700, y: 205, baseX: 700, baseY: 205, role: "striker", number: 9, stamina: 100 },
+    { x: 700, y: 335, baseX: 700, baseY: 335, role: "striker", number: 11, stamina: 100 }
   ];
 
   const away = [
-    { x: 840, y: 270, baseX: 840, baseY: 270, role: "keeper", number: 1 },
-    { x: 700, y: 150, baseX: 700, baseY: 150, role: "left", number: 3 },
-    { x: 700, y: 390, baseX: 700, baseY: 390, role: "right", number: 4 },
-    { x: 570, y: 270, baseX: 570, baseY: 270, role: "attack", number: 9 }
+    { x: 885, y: 270, baseX: 885, baseY: 270, role: "goalkeeper", number: 1 },
+    { x: 755, y: 90, baseX: 755, baseY: 90, role: "defender", number: 2 },
+    { x: 755, y: 210, baseX: 755, baseY: 210, role: "defender", number: 3 },
+    { x: 755, y: 330, baseX: 755, baseY: 330, role: "defender", number: 4 },
+    { x: 755, y: 450, baseX: 755, baseY: 450, role: "defender", number: 5 },
+    { x: 555, y: 95, baseX: 555, baseY: 95, role: "midfielder", number: 7 },
+    { x: 555, y: 270, baseX: 555, baseY: 270, role: "midfielder", number: 6 },
+    { x: 555, y: 445, baseX: 555, baseY: 445, role: "midfielder", number: 8 },
+    { x: 480, y: 270, baseX: 480, baseY: 270, role: "attacking-midfielder", number: 10 },
+    { x: 260, y: 205, baseX: 260, baseY: 205, role: "striker", number: 9 },
+    { x: 260, y: 335, baseX: 260, baseY: 335, role: "striker", number: 11 }
   ];
 
   const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, radius: 10 };
-  let player = home[3];
+  const homeKickoffPlayer = home.find((p) => p.number === 10);
+  const awayStriker = away.find((p) => p.role === "striker");
+  const roleLabels = {
+    goalkeeper: "GK",
+    defender: "DEF",
+    midfielder: "MID",
+    "attacking-midfielder": "AM",
+    striker: "ST"
+  };
+  const formationLayouts = {
+    "4-3-1-2": [
+      [205, 90, "defender"], [205, 210, "defender"], [205, 330, "defender"], [205, 450, "defender"],
+      [405, 95, "midfielder"], [405, 270, "midfielder"], [405, 445, "midfielder"],
+      [480, 270, "attacking-midfielder"], [700, 205, "striker"], [700, 335, "striker"]
+    ],
+    "4-3-3": [
+      [205, 90, "defender"], [205, 210, "defender"], [205, 330, "defender"], [205, 450, "defender"],
+      [390, 95, "midfielder"], [405, 270, "midfielder"], [390, 445, "midfielder"],
+      [690, 105, "striker"], [720, 270, "striker"], [690, 435, "striker"]
+    ],
+    "4-2-3-1": [
+      [205, 90, "defender"], [205, 210, "defender"], [205, 330, "defender"], [205, 450, "defender"],
+      [365, 210, "midfielder"], [365, 330, "midfielder"],
+      [540, 100, "attacking-midfielder"], [560, 270, "attacking-midfielder"],
+      [720, 270, "striker"], [540, 440, "attacking-midfielder"]
+    ],
+    "4-4-2": [
+      [205, 90, "defender"], [205, 210, "defender"], [205, 330, "defender"], [205, 450, "defender"],
+      [420, 90, "midfielder"], [420, 210, "midfielder"], [420, 330, "midfielder"],
+      [420, 450, "midfielder"], [680, 205, "striker"], [680, 335, "striker"]
+    ]
+  };
+  let player = homeKickoffPlayer;
   const aiSettings = {
     easy: { attackSpeed: 105, defendSpeed: 78, shotDistance: 235, shotSpeed: 410, shotCooldown: 2.4 },
     normal: { attackSpeed: 145, defendSpeed: 105, shotDistance: 330, shotSpeed: 490, shotCooldown: 1.7 },
@@ -141,7 +190,7 @@
 
   function updatePlayerHud() {
     const stamina = Math.round(player.stamina);
-    controlledPlayerEl.textContent = `#${player.number} ${player.role.toUpperCase()}`;
+    controlledPlayerEl.textContent = `#${player.number} ${roleLabels[player.role]}`;
     staminaValueEl.textContent = `${stamina}%`;
     staminaMeter.setAttribute("aria-valuenow", String(stamina));
     staminaMeter.classList.toggle("low", stamina <= 25);
@@ -169,6 +218,8 @@
     return [
       `STATE      ${matchStatus}`,
       `MODE       ${gameMode} / ${difficulty}`,
+      `FORMATION  ${formation}`,
+      `SQUADS     ${home.length}v${away.length}`,
       `CONTROL    #${player.number} ${player.role}`,
       `STAMINA    ${Math.round(player.stamina)}%`,
       `SCORE      LIME ${homeScore} - ${awayScore} NIGHT`,
@@ -222,8 +273,21 @@
     ball.y = H / 2;
     ball.vx = 0;
     ball.vy = 0;
-    ballPossessor = kickoffToHome ? player : away[3];
+    ballPossessor = kickoffToHome ? player : awayStriker;
     aiShotCooldown = 1;
+    aiPassCooldown = 1.5;
+  }
+
+  function applyFormation(team, selectedFormation, isHome) {
+    const layout = formationLayouts[selectedFormation];
+    if (!layout) throw new Error(`Unknown formation: ${selectedFormation}`);
+    const fieldPlayers = team.filter((p) => p.role !== "goalkeeper");
+    fieldPlayers.forEach((p, index) => {
+      const [x, y, role] = layout[index];
+      p.baseX = isHome ? x : W - x;
+      p.baseY = y;
+      p.role = role;
+    });
   }
 
   function startMatch() {
@@ -237,6 +301,9 @@
     goalBanner.classList.remove("show");
     gameMode = modeSelect.value;
     difficulty = difficultySelect.value;
+    formation = formationSelect.value;
+    applyFormation(home, formation, true);
+    applyFormation(away, "4-3-1-2", false);
     homeScore = 0;
     awayScore = 0;
     elapsed = 0;
@@ -255,7 +322,7 @@
     startScreen.classList.add("hidden");
     pauseScreen.classList.add("hidden");
     endScreen.classList.add("hidden");
-    player = home[3];
+    player = homeKickoffPlayer;
     resetPositions(true);
     playSound("whistle");
   }
@@ -268,7 +335,9 @@
 
   function switchPlayer() {
     if (!running || paused || ended || matchEnding) return;
-    const fieldPlayers = home.slice(1).sort((a, b) => distance(a, ball) - distance(b, ball));
+    const fieldPlayers = home
+      .filter((p) => p.role !== "goalkeeper")
+      .sort((a, b) => distance(a, ball) - distance(b, ball));
     const currentIndex = fieldPlayers.indexOf(player);
     player = fieldPlayers[(currentIndex + 1) % fieldPlayers.length];
   }
@@ -277,7 +346,7 @@
     if (!running || paused || ended || matchEnding) return;
     const source = ballPossessor && home.includes(ballPossessor) ? ballPossessor : null;
     if (!source) return;
-    const options = home.slice(1).filter((p) => p !== source);
+    const options = home.filter((p) => p.role !== "goalkeeper" && p !== source);
     const target = player !== source ? player : options.reduce((best, p) => {
       const score = (candidate) => distance(source, candidate) + (candidate.x < source.x ? 90 : 0);
       return score(p) < score(best) ? p : best;
@@ -350,8 +419,9 @@
     if (!running || paused || ended || matchEnding || tackleCooldown > 0) return;
     tackleCooldown = 0.9;
 
-    const target = away.reduce((closest, candidate) =>
-      distance(player, candidate) < distance(player, closest) ? candidate : closest, away[0]);
+    const defenders = away.filter((p) => p.role !== "goalkeeper");
+    const target = defenders.reduce((closest, candidate) =>
+      distance(player, candidate) < distance(player, closest) ? candidate : closest, defenders[0]);
     const dx = target.x - player.x;
     const dy = target.y - player.y;
     const length = Math.hypot(dx, dy) || 1;
@@ -393,6 +463,14 @@
   }
 
   function updatePlayer(dt) {
+    const goalkeeper = home[0];
+    goalkeeper.y += (clamp(ball.y, goalTop + 35, goalBottom - 35) - goalkeeper.y) * dt * 2.5;
+    if (ballPossessor === goalkeeper) {
+      ballPossessor = null;
+      ball.vx = 360;
+      ball.vy = (H / 2 - goalkeeper.y) * 1.1;
+    }
+
     let dx = 0;
     let dy = 0;
     if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) dx -= 1;
@@ -421,10 +499,11 @@
       player.stamina = Math.min(100, player.stamina + 19 * dt);
     }
 
-    const teammates = home.slice(1).filter((p) => p !== player);
+    const teammates = home.filter((p) => p.role !== "goalkeeper" && p !== player);
     teammates.forEach((p) => {
       p.stamina = Math.min(100, p.stamina + 10 * dt);
     });
+    const homeHasPossession = ballPossessor && home.includes(ballPossessor);
     const shouldPress = !ballPossessor || away.includes(ballPossessor);
     const chaser = shouldPress
       ? teammates.reduce((closest, candidate) =>
@@ -445,8 +524,11 @@
         targetY = ball.y;
         speed = 165;
       } else {
-        targetX = p.baseX + (player.x - W / 2) * 0.18;
-        targetY = p.baseY + (player.y - H / 2) * (p.role === "left" ? 0.12 : 0.18);
+        const attackSpace = homeHasPossession ? Math.max(0, ball.x - W * 0.4) : 0;
+        const forwardRun = p.role === "striker" ? attackSpace * 0.16
+          : p.role === "attacking-midfielder" ? attackSpace * 0.1 : 0;
+        targetX = p.baseX + (player.x - W / 2) * 0.1 + forwardRun;
+        targetY = p.baseY + (ball.y - H / 2) * (p.role === "defender" ? 0.07 : 0.12);
       }
       const moveX = targetX - p.x;
       const moveY = targetY - p.y;
@@ -463,23 +545,34 @@
 
   function updateAI(dt) {
     const homeHasPossession = ballPossessor && home.includes(ballPossessor);
-    const defenders = away.slice(1, 3);
+    const awayHasPossession = ballPossessor && away.includes(ballPossessor);
+    const fieldPlayers = away.filter((p) => p.role !== "goalkeeper");
+    const settings = aiSettings[difficulty];
     const pressingDefender = !ballPossessor || homeHasPossession
-      ? defenders.reduce((closest, candidate) =>
-        distance(candidate, ball) < distance(closest, ball) ? candidate : closest, defenders[0])
+      ? fieldPlayers.reduce((closest, candidate) =>
+        distance(candidate, ball) < distance(closest, ball) ? candidate : closest, fieldPlayers[0])
       : null;
 
     away.forEach((p) => {
-      if (p.role === "keeper") {
+      if (p.role === "goalkeeper") {
+        if (ballPossessor === p && aiShotCooldown <= 0) {
+          ballPossessor = null;
+          ball.vx = -settings.shotSpeed * 0.75;
+          ball.vy = (H / 2 - p.y) * 1.1;
+          aiShotCooldown = settings.shotCooldown;
+        }
         p.y += (clamp(ball.y, goalTop + 35, goalBottom - 35) - p.y) * dt * 2.5;
         return;
       }
       let targetX = p.baseX;
       let targetY = p.baseY;
-      if (p === away[3]) {
-        if (ballPossessor === p) {
-          targetX = Math.max(75, p.x - 180);
-          targetY = p.y + (H / 2 - p.y) * 0.35;
+      if (ballPossessor === p) {
+        targetX = Math.max(75, p.x - (p.role === "striker" ? 150 : 95));
+        targetY = p.y + (H / 2 - p.y) * 0.25;
+      } else if (p === awayStriker) {
+        if (awayHasPossession) {
+          targetX = Math.max(75, ball.x - 130);
+          targetY = ball.y + (H / 2 - ball.y) * 0.15;
         } else {
           targetX = ball.x;
           targetY = ball.y;
@@ -487,14 +580,19 @@
       } else if (p === pressingDefender) {
         targetX = ball.x;
         targetY = ball.y;
-      } else if (ball.x > W * 0.52) {
-        targetX = p.baseX - (ball.x - W * 0.52) * 0.15;
-        targetY = p.baseY + (ball.y - H / 2) * 0.12;
+      } else if (homeHasPossession || !awayHasPossession) {
+        const retreat = Math.max(0, ball.x - W * 0.42);
+        targetX = Math.max(85, p.baseX - retreat * 0.14);
+        targetY = p.baseY + (ball.y - H / 2) * 0.1;
+      } else {
+        const supportRun = p.role === "midfielder" || p.role === "attacking-midfielder" ? 30 : 0;
+        targetX = Math.max(85, p.baseX - supportRun);
+        targetY = p.baseY + (ball.y - H / 2) * 0.08;
       }
       const dx = targetX - p.x;
       const dy = targetY - p.y;
-      const settings = aiSettings[difficulty];
-      const speed = p.role === "attack" ? settings.attackSpeed : settings.defendSpeed;
+      const speed = p.role === "striker" || p.role === "attacking-midfielder"
+        ? settings.attackSpeed : settings.defendSpeed;
       const length = Math.hypot(dx, dy) || 1;
       if (length > 1) {
         p.facingX = dx / length;
@@ -504,9 +602,11 @@
       p.y += dy / length * Math.min(length, speed * dt);
     });
 
-    const settings = aiSettings[difficulty];
-    if (ballPossessor === away[3] && aiShotCooldown <= 0 && away[3].x < settings.shotDistance) {
-      const attacker = away[3];
+    const attacker = away.find((p) => p === ballPossessor && p.role !== "goalkeeper");
+    const canShoot = attacker
+      && (attacker.role === "striker" || attacker.role === "attacking-midfielder")
+      && attacker.x < settings.shotDistance;
+    if (canShoot && aiShotCooldown <= 0) {
       const dx = -attacker.x;
       const dy = H / 2 - attacker.y;
       const length = Math.hypot(dx, dy) || 1;
@@ -516,6 +616,39 @@
       attacker.facingX = dx / length;
       attacker.facingY = dy / length;
       aiShotCooldown = settings.shotCooldown;
+    } else if (attacker && aiPassCooldown <= 0) {
+      const homeFieldPlayers = home.filter((p) => p.role !== "goalkeeper");
+      const underPressure = homeFieldPlayers.some((p) => distance(p, attacker) < 105);
+      if (underPressure) {
+        const receiver = fieldPlayers
+          .filter((p) => p !== attacker)
+          .map((p) => {
+            const forwardDistance = attacker.x - p.x;
+            const passDistance = distance(attacker, p);
+            const space = Math.min(...homeFieldPlayers.map((opponent) => distance(opponent, p)));
+            return { player: p, forwardDistance, passDistance, space };
+          })
+          .filter((option) => option.forwardDistance > 20
+            && option.passDistance >= 50
+            && option.passDistance <= 280
+            && option.space > 28)
+          .sort((a, b) => {
+            const value = (option) => option.forwardDistance * 0.6
+              + Math.min(option.space, 120) * 0.4 - option.passDistance * 0.15;
+            return value(b) - value(a);
+          })[0];
+
+        if (receiver) {
+          const dx = receiver.player.x - attacker.x;
+          const dy = receiver.player.y - attacker.y;
+          const length = Math.hypot(dx, dy) || 1;
+          ball.vx = dx / length * 390;
+          ball.vy = dy / length * 390;
+          ballPossessor = null;
+          aiPassCooldown = 1.8;
+          playSound("pass");
+        }
+      }
     }
   }
 
@@ -574,6 +707,7 @@
     goalCooldown = Math.max(0, goalCooldown - dt);
     tackleCooldown = Math.max(0, tackleCooldown - dt);
     aiShotCooldown = Math.max(0, aiShotCooldown - dt);
+    aiPassCooldown = Math.max(0, aiPassCooldown - dt);
 
     if (gameMode === "golden-goal") {
       periodEl.textContent = "GOLDEN GOAL";
@@ -702,52 +836,94 @@
     p.lastDrawY = p.y;
     const facingX = p.facingX ?? (isHome ? 1 : -1);
     const facingY = p.facingY ?? 0;
-    const sideX = -facingY;
-    const sideY = facingX;
     const phase = animationTime * 15 + p.number * 0.8;
-    const stride = moving ? Math.sin(phase) * 4 : 0;
-    const bob = moving ? Math.abs(Math.cos(phase)) * 1.5 : Math.sin(animationTime * 2 + p.number) * 0.3;
-
-    ctx.lineCap = "round";
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = isHome ? "#24320f" : "#37404a";
-    ctx.beginPath();
-    ctx.moveTo(p.x - sideX * 5, p.y + 7);
-    ctx.lineTo(p.x - sideX * 5 - facingX * 4 + sideX * stride, p.y + 14 - facingY * 4 + sideY * stride);
-    ctx.moveTo(p.x + sideX * 5, p.y + 7);
-    ctx.lineTo(p.x + sideX * 5 - facingX * 4 - sideX * stride, p.y + 14 - facingY * 4 - sideY * stride);
-    ctx.stroke();
+    const stride = moving ? Math.sin(phase) * 3 : 0;
+    const bob = moving ? Math.abs(Math.cos(phase)) * 1.2 : Math.sin(animationTime * 2 + p.number) * 0.25;
+    const isGoalkeeper = p.role === "goalkeeper";
+    const kit = isHome
+      ? { shirt: isGoalkeeper ? "#ff963f" : "#d7ff45", shorts: "#24320f", trim: "#8caf22" }
+      : { shirt: isGoalkeeper ? "#e68bd0" : "#e9edf3", shorts: "#253752", trim: "#77818a" };
+    const skinTones = ["#8b5a3c", "#b97850", "#d1946d", "#704833"];
+    const skin = skinTones[(p.number + (isHome ? 0 : 1)) % skinTones.length];
+    const facingAngle = Math.atan2(facingX, -facingY);
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y + 3, 18, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.ellipse(p.x, p.y + 13, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,.28)";
     ctx.fill();
 
     if (p === player) {
-      const pulse = 23 + Math.sin(animationTime * 4) * 1.5;
+      const pulse = 17 + Math.sin(animationTime * 4) * 1.2;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(215,255,69,.65)";
+      ctx.arc(p.x, p.y + 2, pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(215,255,69,.72)";
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
+    ctx.save();
+    ctx.translate(p.x, p.y - bob);
+    ctx.rotate(facingAngle);
+    ctx.lineCap = "round";
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = isHome ? "#24320f" : "#253752";
     ctx.beginPath();
-    ctx.arc(p.x, p.y - 3 - bob, 17, 0, Math.PI * 2);
-    ctx.fillStyle = isHome ? "#d7ff45" : "#e9edf3";
-    ctx.fill();
-    ctx.strokeStyle = isHome ? "#8caf22" : "#77818a";
-    ctx.lineWidth = 3;
+    ctx.moveTo(-3, 5);
+    ctx.lineTo(-4 + stride, 12);
+    ctx.moveTo(3, 5);
+    ctx.lineTo(4 - stride, 12);
     ctx.stroke();
-    ctx.fillStyle = "#101411";
-    ctx.font = "900 12px Arial";
+
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ece6d4";
+    ctx.beginPath();
+    ctx.moveTo(-4 + stride, 12);
+    ctx.lineTo(-5 + stride, 14);
+    ctx.moveTo(4 - stride, 12);
+    ctx.lineTo(5 - stride, 14);
+    ctx.stroke();
+
+    ctx.fillStyle = kit.shorts;
+    ctx.fillRect(-5, 3, 10, 5);
+    ctx.fillStyle = kit.shirt;
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 6, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = kit.trim;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-5, -5);
+    ctx.lineTo(-8, 0 + stride * 0.35);
+    ctx.moveTo(5, -5);
+    ctx.lineTo(8, 0 - stride * 0.35);
+    ctx.stroke();
+    if (isGoalkeeper) {
+      ctx.fillStyle = "#f4e24f";
+      ctx.beginPath();
+      ctx.arc(-8, 0 + stride * 0.35, 2, 0, Math.PI * 2);
+      ctx.arc(8, 0 - stride * 0.35, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(0, -12, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#30241e";
+    ctx.beginPath();
+    ctx.arc(0, -13.2, 3.7, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isHome ? "#17200f" : "#253752";
+    ctx.font = "900 6px Arial";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(p.number), p.x, p.y - 3 - bob);
-    ctx.beginPath();
-    ctx.arc(p.x + facingX * 12, p.y - 3 - bob + facingY * 12, 2, 0, Math.PI * 2);
-    ctx.fillStyle = isHome ? "#ffffff" : "#6b737b";
-    ctx.fill();
+    ctx.fillText(String(p.number), 0, -1);
+    ctx.restore();
   }
 
   function drawBall() {
