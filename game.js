@@ -13,6 +13,19 @@
   const resultText = document.getElementById("resultText");
   const goalBanner = document.getElementById("goalBanner");
   const soundButton = document.getElementById("soundButton");
+  const controlledPlayerEl = document.getElementById("controlledPlayer");
+  const staminaValueEl = document.getElementById("staminaValue");
+  const staminaMeter = document.getElementById("staminaMeter");
+  const staminaFill = document.getElementById("staminaFill");
+  const shotChargeMeter = document.getElementById("shotChargeMeter");
+  const shotChargeFill = document.getElementById("shotChargeFill");
+  const sprintButton = document.getElementById("sprintButton");
+  const debugButton = document.getElementById("debugButton");
+  const debugTerminal = document.getElementById("debugTerminal");
+  const debugStatus = document.getElementById("debugStatus");
+  const debugLog = document.getElementById("debugLog");
+  const debugForm = document.getElementById("debugForm");
+  const debugInput = document.getElementById("debugInput");
   const modeSelect = document.getElementById("modeSelect");
   const difficultySelect = document.getElementById("difficultySelect");
 
@@ -22,6 +35,7 @@
   const goalBottom = H * 0.66;
   const keys = new Set();
   let touchMove = { x: 0, y: 0 };
+  let touchSprint = false;
   let running = false;
   let paused = false;
   let ended = false;
@@ -40,14 +54,18 @@
   let soundEnabled = true;
   let goalBannerTimer = 0;
   let matchEndTimer = 0;
+  let passHoldTimer = null;
+  let passWasThrough = false;
+  let shotCharging = false;
+  let shotChargeStart = 0;
   let lastMove = { x: 1, y: 0 };
   let ballPossessor = null;
 
   const home = [
-    { x: 120, y: 270, baseX: 120, baseY: 270, role: "player", number: 1 },
-    { x: 260, y: 150, baseX: 260, baseY: 150, role: "left", number: 4 },
-    { x: 260, y: 390, baseX: 260, baseY: 390, role: "right", number: 5 },
-    { x: 390, y: 270, baseX: 390, baseY: 270, role: "attack", number: 10 }
+    { x: 120, y: 270, baseX: 120, baseY: 270, role: "player", number: 1, stamina: 100 },
+    { x: 260, y: 150, baseX: 260, baseY: 150, role: "left", number: 4, stamina: 100 },
+    { x: 260, y: 390, baseX: 260, baseY: 390, role: "right", number: 5, stamina: 100 },
+    { x: 390, y: 270, baseX: 390, baseY: 270, role: "attack", number: 10, stamina: 100 }
   ];
 
   const away = [
@@ -58,7 +76,7 @@
   ];
 
   const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, radius: 10 };
-  const player = home[3];
+  let player = home[3];
   const aiSettings = {
     easy: { attackSpeed: 105, defendSpeed: 78, shotDistance: 235, shotSpeed: 410, shotCooldown: 2.4 },
     normal: { attackSpeed: 145, defendSpeed: 105, shotDistance: 330, shotSpeed: 490, shotCooldown: 1.7 },
@@ -121,9 +139,85 @@
     soundButton.setAttribute("aria-label", soundEnabled ? "Turn sounds off" : "Turn sounds on");
   }
 
+  function updatePlayerHud() {
+    const stamina = Math.round(player.stamina);
+    controlledPlayerEl.textContent = `#${player.number} ${player.role.toUpperCase()}`;
+    staminaValueEl.textContent = `${stamina}%`;
+    staminaMeter.setAttribute("aria-valuenow", String(stamina));
+    staminaMeter.classList.toggle("low", stamina <= 25);
+    staminaFill.style.width = `${stamina}%`;
+    sprintButton.setAttribute("aria-pressed", String(touchSprint));
+    const shotCharge = shotCharging ? clamp((Date.now() - shotChargeStart) / 900, 0, 1) : 0;
+    shotChargeMeter.classList.toggle("hidden", !shotCharging);
+    shotChargeMeter.setAttribute("aria-valuenow", String(Math.round(shotCharge * 100)));
+    shotChargeFill.style.width = `${shotCharge * 100}%`;
+  }
+
+  function setTouchSprint(active) {
+    touchSprint = active;
+    sprintButton.setAttribute("aria-pressed", String(active));
+  }
+
+  function getDebugStatus() {
+    const matchStatus = ended ? "FULL TIME"
+      : matchEnding ? "GOAL CELEBRATION"
+        : paused ? "PAUSED"
+          : running ? "IN PLAY" : "READY";
+    const possession = ballPossessor
+      ? `${home.includes(ballPossessor) ? "LIME FC" : "NIGHT FC"} #${ballPossessor.number}`
+      : "LOOSE";
+    return [
+      `STATE      ${matchStatus}`,
+      `MODE       ${gameMode} / ${difficulty}`,
+      `CONTROL    #${player.number} ${player.role}`,
+      `STAMINA    ${Math.round(player.stamina)}%`,
+      `SCORE      LIME ${homeScore} - ${awayScore} NIGHT`,
+      `BALL       x ${ball.x.toFixed(1)}  y ${ball.y.toFixed(1)}`,
+      `VELOCITY   x ${ball.vx.toFixed(1)}  y ${ball.vy.toFixed(1)}`,
+      `POSSESSION ${possession}`
+    ].join("\n");
+  }
+
+  function appendDebugLine(message) {
+    const line = document.createElement("div");
+    line.textContent = message;
+    debugLog.append(line);
+    while (debugLog.childElementCount > 60) debugLog.firstElementChild.remove();
+    debugLog.scrollTop = debugLog.scrollHeight;
+  }
+
+  function setDebugTerminalOpen(open) {
+    debugTerminal.classList.toggle("hidden", !open);
+    debugButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      debugStatus.textContent = getDebugStatus();
+      debugInput.focus();
+    } else {
+      debugButton.focus();
+    }
+  }
+
+  function handleDebugCommand(command) {
+    appendDebugLine(`uf27> ${command}`);
+    switch (command.trim().toLowerCase()) {
+      case "help":
+        appendDebugLine("Commands: help, status, clear");
+        break;
+      case "status":
+        appendDebugLine(getDebugStatus());
+        break;
+      case "clear":
+        debugLog.replaceChildren();
+        appendDebugLine("Terminal cleared.");
+        break;
+      default:
+        appendDebugLine(`Unknown command: ${command}. Type help for available commands.`);
+    }
+  }
+
   function resetPositions(kickoffToHome = true) {
-    home.forEach((p) => { p.x = p.baseX; p.y = p.baseY; });
-    away.forEach((p) => { p.x = p.baseX; p.y = p.baseY; });
+    home.forEach((p) => { p.x = p.baseX; p.y = p.baseY; p.facingX = 1; p.facingY = 0; });
+    away.forEach((p) => { p.x = p.baseX; p.y = p.baseY; p.facingX = -1; p.facingY = 0; });
     ball.x = W / 2;
     ball.y = H / 2;
     ball.vx = 0;
@@ -136,6 +230,10 @@
     initializeAudio();
     window.clearTimeout(goalBannerTimer);
     window.clearTimeout(matchEndTimer);
+    window.clearTimeout(passHoldTimer);
+    passHoldTimer = null;
+    passWasThrough = false;
+    shotCharging = false;
     goalBanner.classList.remove("show");
     gameMode = modeSelect.value;
     difficulty = difficultySelect.value;
@@ -148,6 +246,8 @@
     ended = false;
     paused = false;
     running = true;
+    home.forEach((p) => { p.stamina = 100; });
+    setTouchSprint(false);
     homeScoreEl.textContent = "0";
     awayScoreEl.textContent = "0";
     periodEl.textContent = gameMode === "classic" ? "1ST HALF" : "GOLDEN GOAL";
@@ -155,6 +255,7 @@
     startScreen.classList.add("hidden");
     pauseScreen.classList.add("hidden");
     endScreen.classList.add("hidden");
+    player = home[3];
     resetPositions(true);
     playSound("whistle");
   }
@@ -165,33 +266,80 @@
     pauseScreen.classList.toggle("hidden", !paused);
   }
 
-  function passBall() {
+  function switchPlayer() {
+    if (!running || paused || ended || matchEnding) return;
+    const fieldPlayers = home.slice(1).sort((a, b) => distance(a, ball) - distance(b, ball));
+    const currentIndex = fieldPlayers.indexOf(player);
+    player = fieldPlayers[(currentIndex + 1) % fieldPlayers.length];
+  }
+
+  function passBall(through = false) {
     if (!running || paused || ended || matchEnding) return;
     const source = ballPossessor && home.includes(ballPossessor) ? ballPossessor : null;
     if (!source) return;
-    const options = home.filter((p) => p !== source);
-    const target = options.reduce((best, p) => {
+    const options = home.slice(1).filter((p) => p !== source);
+    const target = player !== source ? player : options.reduce((best, p) => {
       const score = (candidate) => distance(source, candidate) + (candidate.x < source.x ? 90 : 0);
       return score(p) < score(best) ? p : best;
     }, options[0]);
     if (!target) return;
-    const dx = target.x - source.x;
-    const dy = target.y - source.y;
+    const forwardRun = through ? Math.max(75, (W - target.x) * 0.2) : 0;
+    const targetX = clamp(target.x + forwardRun, 35, W - 35);
+    const targetY = clamp(target.y + (through ? (target.facingY ?? 0) * 24 : 0), 35, H - 35);
+    const dx = targetX - source.x;
+    const dy = targetY - source.y;
     const length = Math.hypot(dx, dy) || 1;
-    ball.vx = dx / length * 360;
-    ball.vy = dy / length * 360;
+    const speed = through ? 510 : 405;
+    ball.vx = dx / length * speed;
+    ball.vy = dy / length * speed;
     ballPossessor = null;
     playSound("pass");
   }
 
-  function shootBall() {
+  function beginPassInput() {
+    window.clearTimeout(passHoldTimer);
+    passWasThrough = false;
+    passHoldTimer = window.setTimeout(() => {
+      passWasThrough = true;
+      passBall(true);
+    }, 350);
+  }
+
+  function endPassInput() {
+    window.clearTimeout(passHoldTimer);
+    passHoldTimer = null;
+    if (!passWasThrough) passBall();
+    passWasThrough = false;
+  }
+
+  function cancelPassInput() {
+    window.clearTimeout(passHoldTimer);
+    passHoldTimer = null;
+    passWasThrough = false;
+  }
+
+  function beginShotCharge() {
+    if (!running || paused || ended || matchEnding || !ballPossessor || !home.includes(ballPossessor)) return;
+    shotCharging = true;
+    shotChargeStart = Date.now();
+  }
+
+  function releaseShotCharge() {
+    if (!shotCharging) return;
+    const charge = clamp((Date.now() - shotChargeStart) / 900, 0, 1);
+    shotCharging = false;
+    shootBall(charge);
+  }
+
+  function shootBall(charge = 0) {
     if (!running || paused || ended || matchEnding) return;
     const source = ballPossessor && home.includes(ballPossessor) ? ballPossessor : null;
     if (!source) return;
     const dx = W - source.x;
-    const dy = H / 2 - source.y + lastMove.y * 75;
+    const sourceDirectionY = source === player ? lastMove.y : (source.facingY ?? 0);
+    const dy = H / 2 - source.y + sourceDirectionY * 75;
     const length = Math.hypot(dx, dy) || 1;
-    const power = clamp(470 + (W - source.x) * 0.12, 470, 560);
+    const power = clamp(470 + (W - source.x) * 0.12, 470, 560) + clamp(charge, 0, 1) * 150;
     ball.vx = dx / length * power;
     ball.vy = dy / length * power;
     ballPossessor = null;
@@ -258,19 +406,69 @@
       dx /= Math.max(1, length);
       dy /= Math.max(1, length);
       lastMove = { x: dx, y: dy };
-      player.x = clamp(player.x + dx * 210 * dt, 35, W - 35);
-      player.y = clamp(player.y + dy * 210 * dt, 35, H - 35);
+      player.facingX = dx;
+      player.facingY = dy;
+      const sprinting = (keys.has("Shift") || touchSprint) && player.stamina > 0;
+      const carryingBall = ballPossessor === player;
+      const speed = carryingBall
+        ? (sprinting ? 255 : 170)
+        : (sprinting ? 290 : 210);
+      player.x = clamp(player.x + dx * speed * dt, 35, W - 35);
+      player.y = clamp(player.y + dy * speed * dt, 35, H - 35);
+      if (sprinting) player.stamina = Math.max(0, player.stamina - 34 * dt);
+      else player.stamina = Math.min(100, player.stamina + 19 * dt);
+    } else {
+      player.stamina = Math.min(100, player.stamina + 19 * dt);
     }
 
-    home.slice(1).forEach((p, i) => {
-      const targetX = p.baseX + (player.x - W / 2) * 0.18;
-      const targetY = p.baseY + (player.y - H / 2) * (i === 0 ? 0.12 : 0.18);
-      p.x += (targetX - p.x) * dt * 1.2;
-      p.y += (targetY - p.y) * dt * 1.2;
+    const teammates = home.slice(1).filter((p) => p !== player);
+    teammates.forEach((p) => {
+      p.stamina = Math.min(100, p.stamina + 10 * dt);
+    });
+    const shouldPress = !ballPossessor || away.includes(ballPossessor);
+    const chaser = shouldPress
+      ? teammates.reduce((closest, candidate) =>
+        distance(candidate, ball) < distance(closest, ball) ? candidate : closest, teammates[0])
+      : null;
+
+    teammates.forEach((p) => {
+      if (p === player) return;
+      let targetX;
+      let targetY;
+      let speed = 140;
+      if (ballPossessor === p) {
+        targetX = Math.min(W - 70, p.x + 110);
+        targetY = p.y + (H / 2 - p.y) * 0.25;
+        speed = 110;
+      } else if (p === chaser) {
+        targetX = ball.x;
+        targetY = ball.y;
+        speed = 165;
+      } else {
+        targetX = p.baseX + (player.x - W / 2) * 0.18;
+        targetY = p.baseY + (player.y - H / 2) * (p.role === "left" ? 0.12 : 0.18);
+      }
+      const moveX = targetX - p.x;
+      const moveY = targetY - p.y;
+      const moveLength = Math.hypot(moveX, moveY);
+      if (moveLength > 0) {
+        const step = Math.min(moveLength, speed * dt);
+        p.facingX = moveX / moveLength;
+        p.facingY = moveY / moveLength;
+        p.x += p.facingX * step;
+        p.y += p.facingY * step;
+      }
     });
   }
 
   function updateAI(dt) {
+    const homeHasPossession = ballPossessor && home.includes(ballPossessor);
+    const defenders = away.slice(1, 3);
+    const pressingDefender = !ballPossessor || homeHasPossession
+      ? defenders.reduce((closest, candidate) =>
+        distance(candidate, ball) < distance(closest, ball) ? candidate : closest, defenders[0])
+      : null;
+
     away.forEach((p) => {
       if (p.role === "keeper") {
         p.y += (clamp(ball.y, goalTop + 35, goalBottom - 35) - p.y) * dt * 2.5;
@@ -286,6 +484,9 @@
           targetX = ball.x;
           targetY = ball.y;
         }
+      } else if (p === pressingDefender) {
+        targetX = ball.x;
+        targetY = ball.y;
       } else if (ball.x > W * 0.52) {
         targetX = p.baseX - (ball.x - W * 0.52) * 0.15;
         targetY = p.baseY + (ball.y - H / 2) * 0.12;
@@ -295,6 +496,10 @@
       const settings = aiSettings[difficulty];
       const speed = p.role === "attack" ? settings.attackSpeed : settings.defendSpeed;
       const length = Math.hypot(dx, dy) || 1;
+      if (length > 1) {
+        p.facingX = dx / length;
+        p.facingY = dy / length;
+      }
       p.x += dx / length * Math.min(length, speed * dt);
       p.y += dy / length * Math.min(length, speed * dt);
     });
@@ -308,14 +513,18 @@
       ballPossessor = null;
       ball.vx = dx / length * settings.shotSpeed;
       ball.vy = dy / length * settings.shotSpeed;
+      attacker.facingX = dx / length;
+      attacker.facingY = dy / length;
       aiShotCooldown = settings.shotCooldown;
     }
   }
 
   function updateBall(dt) {
     if (ballPossessor) {
-      ball.x = ballPossessor.x + (ballPossessor === player ? 22 : -22);
-      ball.y = ballPossessor.y;
+      const directionX = ballPossessor.facingX ?? (home.includes(ballPossessor) ? 1 : -1);
+      const directionY = ballPossessor.facingY ?? 0;
+      ball.x = ballPossessor.x + directionX * 23;
+      ball.y = ballPossessor.y + directionY * 18;
       ball.vx = 0;
       ball.vy = 0;
     } else {
@@ -572,6 +781,10 @@
     away.forEach((p) => drawPlayer(p, false));
     home.forEach((p) => drawPlayer(p, true));
     drawBall();
+    updatePlayerHud();
+    if (!debugTerminal.classList.contains("hidden")) {
+      debugStatus.textContent = getDebugStatus();
+    }
   }
 
   function loop(timestamp) {
@@ -586,6 +799,15 @@
   document.getElementById("restartButton").addEventListener("click", startMatch);
   document.getElementById("resumeButton").addEventListener("click", togglePause);
   document.getElementById("pauseButton").addEventListener("click", togglePause);
+  debugButton.addEventListener("click", () =>
+    setDebugTerminalOpen(debugTerminal.classList.contains("hidden")));
+  document.getElementById("closeDebugButton").addEventListener("click", () => setDebugTerminalOpen(false));
+  debugForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const command = debugInput.value.trim();
+    if (command) handleDebugCommand(command);
+    debugInput.value = "";
+  });
   soundButton.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     updateSoundButton();
@@ -594,24 +816,64 @@
       playSound("whistle");
     }
   });
-  document.getElementById("passButton").addEventListener("pointerdown", passBall);
+  const passButton = document.getElementById("passButton");
+  passButton.addEventListener("pointerdown", (event) => {
+    passButton.setPointerCapture(event.pointerId);
+    beginPassInput();
+  });
+  passButton.addEventListener("pointerup", endPassInput);
+  passButton.addEventListener("pointercancel", cancelPassInput);
+  passButton.addEventListener("lostpointercapture", cancelPassInput);
+  document.getElementById("switchButton").addEventListener("pointerdown", switchPlayer);
   document.getElementById("tackleButton").addEventListener("pointerdown", tackle);
-  document.getElementById("shootButton").addEventListener("pointerdown", shootBall);
+  const shootButton = document.getElementById("shootButton");
+  shootButton.addEventListener("pointerdown", (event) => {
+    shootButton.setPointerCapture(event.pointerId);
+    beginShotCharge();
+  });
+  shootButton.addEventListener("pointerup", releaseShotCharge);
+  shootButton.addEventListener("pointercancel", () => { shotCharging = false; });
+  sprintButton.addEventListener("pointerdown", (event) => {
+    sprintButton.setPointerCapture(event.pointerId);
+    setTouchSprint(true);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) =>
+    sprintButton.addEventListener(eventName, () => setTouchSprint(false)));
 
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !debugTerminal.classList.contains("hidden")) {
+      setDebugTerminalOpen(false);
+      return;
+    }
+    if (event.target instanceof HTMLInputElement
+      || event.target instanceof HTMLTextAreaElement
+      || event.target instanceof HTMLSelectElement) return;
+    if (event.code === "Backquote") {
+      event.preventDefault();
+      setDebugTerminalOpen(debugTerminal.classList.contains("hidden"));
+      return;
+    }
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
       event.preventDefault();
     }
     keys.add(event.key);
     if (event.key.toLowerCase() === "p") togglePause();
+    if (event.key.toLowerCase() === "q" && !event.repeat) switchPlayer();
     if (event.key.toLowerCase() === "x") passBall();
-    if (event.key.toLowerCase() === "c") shootBall();
+    if (event.key.toLowerCase() === "v") passBall(true);
+    if (event.key.toLowerCase() === "c" && !event.repeat) beginShotCharge();
     if (event.key.toLowerCase() === "z" && !event.repeat) tackle();
   });
-  window.addEventListener("keyup", (event) => keys.delete(event.key));
+  window.addEventListener("keyup", (event) => {
+    keys.delete(event.key);
+    if (event.key.toLowerCase() === "c") releaseShotCharge();
+  });
   window.addEventListener("blur", () => {
     keys.clear();
     touchMove = { x: 0, y: 0 };
+    setTouchSprint(false);
+    cancelPassInput();
+    shotCharging = false;
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && running && !paused && !ended) togglePause();

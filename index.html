@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b1511" />
-    <meta name="description" content="Play Kipas eFootball, a fast top-down browser football game." />
-    <title>Kipas eFootball</title>
+    <meta name="description" content="Play Kipas Football, an original top-down browser football game." />
+    <title>Kipas Football</title>
     <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./logo.svg" />
@@ -18,11 +18,12 @@
           <img src="./logo.svg" alt="UF27 crest" />
           <div>
             <strong>KIPAS</strong>
-            <span>eFootball</span>
+            <span>Football</span>
           </div>
         </div>
         <div class="top-actions">
           <button id="soundButton" class="icon-button" type="button" aria-label="Turn sounds off" aria-pressed="true">♫</button>
+          <button id="debugButton" class="icon-button debug-button" type="button" aria-label="Open debug terminal" aria-expanded="false">DBG</button>
           <button id="pauseButton" class="icon-button" type="button" aria-label="Pause game">II</button>
         </div>
       </header>
@@ -43,12 +44,36 @@
       </section>
 
       <div class="pitch-wrap">
-        <canvas id="gameCanvas" width="960" height="540" aria-label="Kipas eFootball pitch"></canvas>
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Kipas Football pitch"></canvas>
+        <div class="player-hud" aria-label="Controlled player status">
+          <div class="player-hud-heading">
+            <strong id="controlledPlayer">#10 ATTACK</strong>
+            <span id="staminaValue">100%</span>
+          </div>
+          <div id="staminaMeter" class="stamina-meter" role="meter" aria-label="Player stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span id="staminaFill"></span>
+          </div>
+          <div id="shotChargeMeter" class="shot-charge-meter hidden" role="meter" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="shotChargeFill"></span>
+          </div>
+        </div>
         <div id="goalBanner" class="goal-banner" aria-live="polite"></div>
+        <aside id="debugTerminal" class="debug-terminal hidden" aria-label="Game debug terminal">
+          <header class="debug-terminal-header">
+            <strong>UF27 DEBUG TERMINAL</strong>
+            <button id="closeDebugButton" type="button" aria-label="Close debug terminal">×</button>
+          </header>
+          <pre id="debugStatus" class="debug-status"></pre>
+          <div id="debugLog" class="debug-log" role="log" aria-live="polite"></div>
+          <form id="debugForm" class="debug-form">
+            <label for="debugInput">uf27&gt;</label>
+            <input id="debugInput" type="text" autocomplete="off" spellcheck="false" aria-label="Debug command" />
+          </form>
+        </aside>
         <div id="startScreen" class="overlay">
           <img src="./logo.svg" alt="" />
           <p class="eyebrow">KICK OFF</p>
-          <h1>KIPAS<br />eFOOTBALL</h1>
+          <h1>KIPAS<br />FOOTBALL</h1>
           <div class="match-settings">
             <label for="modeSelect">MODE
               <select id="modeSelect">
@@ -65,7 +90,7 @@
             </label>
           </div>
           <button id="startButton" type="button">PLAY MATCH</button>
-          <small>Move: WASD / Arrows · Pass: X · Shoot: C · Tackle: Z · Pause: P</small>
+          <small>Move: WASD / Arrows · Sprint: Shift · Switch: Q · Pass: X · Through: V / hold Pass · Hold C to charge a shot · Tackle: Z · Pause: P</small>
         </div>
         <div id="pauseScreen" class="overlay hidden">
           <p class="eyebrow">MATCH</p>
@@ -84,9 +109,11 @@
           <div id="joystickKnob" class="joystick-knob"></div>
         </div>
         <div class="action-buttons">
-          <button id="passButton" type="button"><span>X</span>PASS</button>
+          <button id="passButton" type="button" aria-label="Pass; hold for a through pass" title="Hold for a through pass"><span>X</span>PASS</button>
+          <button id="switchButton" type="button" class="switch" aria-label="Switch controlled player"><span>Q</span>SWITCH</button>
           <button id="tackleButton" type="button"><span>Z</span>TACKLE</button>
-          <button id="shootButton" type="button" class="shoot"><span>C</span>SHOOT</button>
+          <button id="shootButton" type="button" class="shoot" aria-label="Shoot; hold to charge" title="Hold to charge a shot"><span>C</span>SHOOT</button>
+          <button id="sprintButton" type="button" class="sprint" aria-label="Sprint while held" aria-pressed="false"><span>»</span>SPRINT</button>
         </div>
       </div>
     </main>
