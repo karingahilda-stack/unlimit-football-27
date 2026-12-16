@@ -13,6 +13,12 @@
   const resultText = document.getElementById("resultText");
   const goalBanner = document.getElementById("goalBanner");
   const soundButton = document.getElementById("soundButton");
+  const debugButton = document.getElementById("debugButton");
+  const debugTerminal = document.getElementById("debugTerminal");
+  const debugStatus = document.getElementById("debugStatus");
+  const debugLog = document.getElementById("debugLog");
+  const debugForm = document.getElementById("debugForm");
+  const debugInput = document.getElementById("debugInput");
   const modeSelect = document.getElementById("modeSelect");
   const difficultySelect = document.getElementById("difficultySelect");
 
@@ -119,6 +125,61 @@
   function updateSoundButton() {
     soundButton.setAttribute("aria-pressed", String(soundEnabled));
     soundButton.setAttribute("aria-label", soundEnabled ? "Turn sounds off" : "Turn sounds on");
+  }
+
+  function getDebugStatus() {
+    const matchStatus = ended ? "FULL TIME"
+      : matchEnding ? "GOAL CELEBRATION"
+        : paused ? "PAUSED"
+          : running ? "IN PLAY" : "READY";
+    const possession = ballPossessor
+      ? `${home.includes(ballPossessor) ? "LIME FC" : "NIGHT FC"} #${ballPossessor.number}`
+      : "LOOSE";
+    return [
+      `STATE      ${matchStatus}`,
+      `MODE       ${gameMode} / ${difficulty}`,
+      `SCORE      LIME ${homeScore} - ${awayScore} NIGHT`,
+      `BALL       x ${ball.x.toFixed(1)}  y ${ball.y.toFixed(1)}`,
+      `VELOCITY   x ${ball.vx.toFixed(1)}  y ${ball.vy.toFixed(1)}`,
+      `POSSESSION ${possession}`
+    ].join("\n");
+  }
+
+  function appendDebugLine(message) {
+    const line = document.createElement("div");
+    line.textContent = message;
+    debugLog.append(line);
+    while (debugLog.childElementCount > 60) debugLog.firstElementChild.remove();
+    debugLog.scrollTop = debugLog.scrollHeight;
+  }
+
+  function setDebugTerminalOpen(open) {
+    debugTerminal.classList.toggle("hidden", !open);
+    debugButton.setAttribute("aria-expanded", String(open));
+    if (open) {
+      debugStatus.textContent = getDebugStatus();
+      debugInput.focus();
+    } else {
+      debugButton.focus();
+    }
+  }
+
+  function handleDebugCommand(command) {
+    appendDebugLine(`uf27> ${command}`);
+    switch (command.trim().toLowerCase()) {
+      case "help":
+        appendDebugLine("Commands: help, status, clear");
+        break;
+      case "status":
+        appendDebugLine(getDebugStatus());
+        break;
+      case "clear":
+        debugLog.replaceChildren();
+        appendDebugLine("Terminal cleared.");
+        break;
+      default:
+        appendDebugLine(`Unknown command: ${command}. Type help for available commands.`);
+    }
   }
 
   function resetPositions(kickoffToHome = true) {
@@ -572,6 +633,9 @@
     away.forEach((p) => drawPlayer(p, false));
     home.forEach((p) => drawPlayer(p, true));
     drawBall();
+    if (!debugTerminal.classList.contains("hidden")) {
+      debugStatus.textContent = getDebugStatus();
+    }
   }
 
   function loop(timestamp) {
@@ -586,6 +650,15 @@
   document.getElementById("restartButton").addEventListener("click", startMatch);
   document.getElementById("resumeButton").addEventListener("click", togglePause);
   document.getElementById("pauseButton").addEventListener("click", togglePause);
+  debugButton.addEventListener("click", () =>
+    setDebugTerminalOpen(debugTerminal.classList.contains("hidden")));
+  document.getElementById("closeDebugButton").addEventListener("click", () => setDebugTerminalOpen(false));
+  debugForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const command = debugInput.value.trim();
+    if (command) handleDebugCommand(command);
+    debugInput.value = "";
+  });
   soundButton.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
     updateSoundButton();
@@ -599,6 +672,18 @@
   document.getElementById("shootButton").addEventListener("pointerdown", shootBall);
 
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !debugTerminal.classList.contains("hidden")) {
+      setDebugTerminalOpen(false);
+      return;
+    }
+    if (event.target instanceof HTMLInputElement
+      || event.target instanceof HTMLTextAreaElement
+      || event.target instanceof HTMLSelectElement) return;
+    if (event.code === "Backquote") {
+      event.preventDefault();
+      setDebugTerminalOpen(debugTerminal.classList.contains("hidden"));
+      return;
+    }
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
       event.preventDefault();
     }

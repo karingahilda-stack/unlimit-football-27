@@ -19,6 +19,7 @@ Then visit `http://localhost:4173`.
 - Shoot: C
 - Tackle: Z
 - Pause: P
+- Debug terminal: Backtick (`) or the DBG button; commands: `help`, `status`, `clear`
 - Mobile: On-screen joystick and pass/shoot buttons
 - Sound: Music-note button in the top bar
 
