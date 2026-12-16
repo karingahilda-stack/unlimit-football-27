@@ -47,7 +47,7 @@
         <canvas id="gameCanvas" width="960" height="540" aria-label="Kipas Football pitch"></canvas>
         <div class="player-hud" aria-label="Controlled player status">
           <div class="player-hud-heading">
-            <strong id="controlledPlayer">#10 ATTACK</strong>
+            <strong id="controlledPlayer">#10 AM</strong>
             <span id="staminaValue">100%</span>
           </div>
           <div id="staminaMeter" class="stamina-meter" role="meter" aria-label="Player stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -72,7 +72,7 @@
         </aside>
         <div id="startScreen" class="overlay">
           <img src="./logo.svg" alt="" />
-          <p class="eyebrow">KICK OFF</p>
+          <p class="eyebrow">11-A-SIDE FOOTBALL</p>
           <h1>KIPAS<br />FOOTBALL</h1>
           <div class="match-settings">
             <label for="modeSelect">MODE
@@ -86,6 +86,14 @@
                 <option value="easy">Easy</option>
                 <option value="normal" selected>Normal</option>
                 <option value="hard">Hard</option>
+              </select>
+            </label>
+            <label for="formationSelect">FORMATION
+              <select id="formationSelect">
+                <option value="4-3-1-2" selected>4-3-1-2</option>
+                <option value="4-3-3">4-3-3</option>
+                <option value="4-2-3-1">4-2-3-1</option>
+                <option value="4-4-2">4-4-2</option>
               </select>
             </label>
           </div>
