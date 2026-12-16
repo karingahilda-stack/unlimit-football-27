@@ -90,6 +90,28 @@ button { font: inherit; }
 
 canvas { width: 100%; height: 100%; display: block; }
 
+.player-hud {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  width: 154px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 8px;
+  background: rgba(8,13,11,.72);
+  pointer-events: none;
+}
+.player-hud-heading { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 10px; }
+.player-hud-heading strong { color: var(--lime); letter-spacing: .5px; }
+.player-hud-heading span { color: #d3ddd5; }
+.stamina-meter { height: 5px; overflow: hidden; border-radius: 999px; background: #39433d; }
+.stamina-meter > span { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9dc82f, var(--lime)); transition: width .12s linear; }
+.stamina-meter.low > span { background: #ffb84d; }
+.shot-charge-meter { height: 4px; margin-top: 5px; overflow: hidden; border-radius: 999px; background: #39433d; }
+.shot-charge-meter.hidden { display: none; }
+.shot-charge-meter > span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f8b640, #ff5f45); }
+
 .goal-banner {
   position: absolute;
   z-index: 2;
@@ -254,6 +276,9 @@ canvas { width: 100%; height: 100%; display: block; }
   font-size: 23px;
   line-height: 1.05;
 }
+.action-buttons .switch { width: 58px; height: 58px; border-radius: 12px; }
+.action-buttons .sprint { width: 56px; height: 48px; border-radius: 10px; }
+.action-buttons .sprint[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); background: #24311b; }
 .action-buttons .shoot { width: 82px; height: 82px; border-color: rgba(215,255,69,.5); }
 
 @media (min-width: 800px) {
@@ -271,9 +296,24 @@ canvas { width: 100%; height: 100%; display: block; }
   .team-name { font-size: 10px; }
   .overlay small { display: none; }
   .match-settings select { min-width: 116px; }
-  .controls { height: 100px; }
-  .action-buttons { gap: 7px; }
-  .action-buttons button { width: 58px; height: 58px; font-size: 8px; }
-  .action-buttons button span { font-size: 19px; }
-  .action-buttons .shoot { width: 70px; height: 70px; }
+  .controls { height: 100px; padding-inline: 4px; }
+  .joystick { width: 64px; height: 64px; }
+  .joystick-knob { width: 32px; height: 32px; }
+  .action-buttons { gap: 3px; }
+  .action-buttons button { width: 48px; height: 48px; font-size: 7px; }
+  .action-buttons button span { font-size: 17px; }
+  .action-buttons .switch { width: 42px; height: 42px; }
+  .action-buttons .shoot { width: 58px; height: 58px; }
+  .action-buttons .sprint { width: 46px; height: 44px; }
+}
+
+@media (max-width: 340px) {
+  .joystick { width: 56px; height: 56px; }
+  .joystick-knob { width: 28px; height: 28px; }
+  .action-buttons { gap: 2px; }
+  .action-buttons button { width: 44px; height: 44px; }
+  .action-buttons button span { font-size: 15px; }
+  .action-buttons .switch { width: 38px; height: 38px; }
+  .action-buttons .shoot { width: 52px; height: 52px; }
+  .action-buttons .sprint { width: 40px; height: 40px; }
 }

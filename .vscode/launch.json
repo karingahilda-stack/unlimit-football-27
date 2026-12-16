@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Launch Kipas eFootball in Chrome",
+      "name": "Launch Kipas Football in Chrome",
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:4173",

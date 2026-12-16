@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: kipas-efootball
+    name: kipas-football
     runtime: static
     plan: free
     buildCommand: mkdir -p dist && cp index.html styles.css game.js logo.svg dist/
